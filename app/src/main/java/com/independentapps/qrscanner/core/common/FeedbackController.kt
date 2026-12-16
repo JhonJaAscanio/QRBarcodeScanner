@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -15,6 +17,8 @@ import javax.inject.Singleton
 class FeedbackController @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     fun triggerScanFeedback(vibrate: Boolean, beep: Boolean) {
         if (vibrate) {
             vibrateShort()
@@ -51,13 +55,7 @@ class FeedbackController @Inject constructor(
         runCatching {
             val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
             toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
-            // Release safely after brief tone completes on a lightweight background thread
-            Thread {
-                runCatching {
-                    Thread.sleep(160L)
-                    toneGenerator.release()
-                }
-            }.start()
+            mainHandler.postDelayed({ runCatching { toneGenerator.release() } }, 180L)
         }
     }
 }

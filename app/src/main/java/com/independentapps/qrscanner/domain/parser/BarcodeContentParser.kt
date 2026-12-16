@@ -15,7 +15,7 @@ object BarcodeContentParser {
     private val domainUrlRegex = Regex(
         """^(?:www\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?::\d{1,5})?(?:/[^\s]*)?$"""
     )
-    private val dangerousSchemePrefixRegex = Regex("""^(javascript|data|file|intent|vbscript):""", RegexOption.IGNORE_CASE)
+    private val dangerousSchemePrefixRegex = Regex("""^(javascript|data|file|intent|vbscript|content):""", RegexOption.IGNORE_CASE)
 
     fun parse(rawContent: String, format: BarcodeFormatType = BarcodeFormatType.QR_CODE): ParsedContent {
         val trimmed = rawContent.trim()
@@ -69,7 +69,7 @@ object BarcodeContentParser {
         // 7. Phone (tel:)
         if (trimmed.startsWith("tel:", ignoreCase = true)) {
             val number = trimmed.substringAfter(':').trim()
-            if (number.isNotEmpty()) {
+            if (isValidPhoneCandidate(number)) {
                 return ParsedContent.Phone(number = number)
             }
         }
@@ -82,7 +82,7 @@ object BarcodeContentParser {
         ) {
             return buildUrlResult(trimmed)
         }
-        if (!trimmed.contains(' ') && domainUrlRegex.matches(trimmed)) {
+        if (!trimmed.contains(' ') && !trimmed.contains('\n') && domainUrlRegex.matches(trimmed)) {
             return buildUrlResult(trimmed)
         }
 
@@ -95,6 +95,13 @@ object BarcodeContentParser {
         }
 
         return ParsedContent.Text(text = trimmed)
+    }
+
+    private fun isValidPhoneCandidate(number: String): Boolean {
+        if (number.isEmpty()) return false
+        val digits = number.count { it.isDigit() }
+        val allowedCharsOnly = number.all { it.isDigit() || it in setOf('+', '-', ' ', '(', ')', '.', '*', '#') }
+        return allowedCharsOnly && digits in 3..20
     }
 
     private fun buildUrlResult(raw: String): ParsedContent.Url {
@@ -151,32 +158,48 @@ object BarcodeContentParser {
         var address: String? = null
         var website: String? = null
 
-        val lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        // Unfold RFC 6350 continuation lines (CRLF/LF followed by space or tab)
+        val normalized = raw
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace(Regex("\n[ \t]"), "")
+        val lines = normalized.split("\n")
+
         for (line in lines) {
             val idx = line.indexOf(':')
             if (idx <= 0) continue
             val keyPart = line.substring(0, idx).uppercase()
-            val key = keyPart.substringBefore(';')
-            val value = line.substring(idx + 1).trim()
-            if (value.isEmpty()) continue
+            val key = keyPart.substringBefore(';').substringAfter('.')
+            val rawValue = line.substring(idx + 1).trim()
+            if (rawValue.isEmpty()) continue
 
             when (key) {
-                "FN" -> fullName = value
+                "FN" -> fullName = unescapeVCardValue(rawValue)
                 "N" -> {
-                    val parts = value.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+                    val parts = rawValue.split(";")
+                        .map { unescapeVCardValue(it).trim() }
+                        .filter { it.isNotEmpty() }
                     if (parts.isNotEmpty()) {
                         structuredName = if (parts.size >= 2) "${parts[1]} ${parts[0]}" else parts[0]
                     }
                 }
-                "TEL" -> if (phone == null) phone = value
-                "EMAIL" -> if (email == null) email = value
-                "ORG" -> org = value.replace(";", " ").trim()
-                "TITLE" -> title = value
+                "TEL" -> if (phone == null) {
+                    phone = rawValue.removePrefix("tel:").removePrefix("TEL:").trim()
+                }
+                "EMAIL" -> if (email == null) email = unescapeVCardValue(rawValue)
+                "ORG" -> org = splitEscaped(rawValue, ';')
+                    .map { unescapeVCardValue(it).trim() }
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" ")
+                "TITLE" -> title = unescapeVCardValue(rawValue)
                 "ADR" -> {
-                    val cleaned = value.split(";").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+                    val cleaned = splitEscaped(rawValue, ';')
+                        .map { unescapeVCardValue(it).trim() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString(", ")
                     if (cleaned.isNotEmpty()) address = cleaned
                 }
-                "URL" -> website = value
+                "URL" -> website = rawValue
             }
         }
 
@@ -193,6 +216,13 @@ object BarcodeContentParser {
             website = website
         )
     }
+
+    private fun unescapeVCardValue(value: String): String =
+        value.replace("\\n", "\n")
+            .replace("\\N", "\n")
+            .replace("\\,", ",")
+            .replace("\\;", ";")
+            .replace("\\\\", "\\")
 
     private fun parseMeCard(raw: String): ParsedContent.Contact? {
         val body = raw.substring(7)
@@ -241,6 +271,7 @@ object BarcodeContentParser {
         if (parts.size < 2) return null
         val lat = parts[0].trim().toDoubleOrNull() ?: return null
         val lng = parts[1].trim().toDoubleOrNull() ?: return null
+        if (!lat.isFinite() || !lng.isFinite()) return null
         if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
 
         val query = queryPart
@@ -283,7 +314,7 @@ object BarcodeContentParser {
     private fun parseMailto(raw: String): ParsedContent.Email? {
         val rest = raw.substring(7)
         val address = rest.substringBefore('?').trim()
-        if (address.isEmpty()) return null
+        if (!emailRegex.matches(address)) return null
         val query = rest.substringAfter('?', "")
         val params = query.split('&')
             .filter { it.contains('=') }
@@ -316,19 +347,27 @@ object BarcodeContentParser {
                 "BODY" -> content = value.ifBlank { null }
             }
         }
-        if (to.isBlank()) return null
+        if (!emailRegex.matches(to)) return null
         return ParsedContent.Email(address = to, subject = subject, body = content)
     }
 
     fun validateGs1Checksum(code: String, format: BarcodeFormatType): Boolean? {
-        val expectedLength = when (format) {
-            BarcodeFormatType.EAN_13 -> 13
-            BarcodeFormatType.EAN_8 -> 8
-            BarcodeFormatType.UPC_A -> 12
-            BarcodeFormatType.UPC_E -> return if (code.length == 8 || code.length == 6) true else false
-            else -> return null
+        if (!format.isProductFormat) return null
+        if (!code.all { it.isDigit() }) return false
+        return when (format) {
+            BarcodeFormatType.EAN_13 -> code.length == 13 && hasValidGs1CheckDigit(code)
+            BarcodeFormatType.EAN_8 -> code.length == 8 && hasValidGs1CheckDigit(code)
+            BarcodeFormatType.UPC_A -> code.length == 12 && hasValidGs1CheckDigit(code)
+            BarcodeFormatType.UPC_E -> {
+                if (code.length != 8) return false
+                val expandedUpcA = expandUpcEToUpcA(code) ?: return false
+                hasValidGs1CheckDigit(expandedUpcA)
+            }
+            else -> null
         }
-        if (code.length != expectedLength || !code.all { it.isDigit() }) return false
+    }
+
+    private fun hasValidGs1CheckDigit(code: String): Boolean {
         val digits = code.map { it - '0' }
         val dataDigits = digits.dropLast(1)
         val checkDigit = digits.last()
@@ -340,6 +379,29 @@ object BarcodeContentParser {
         }
         val expectedCheck = (10 - (sum % 10)) % 10
         return checkDigit == expectedCheck
+    }
+
+    /**
+     * Expands an 8-digit UPC-E code (numberSystem + 6 compressed digits + checkDigit) to 12-digit UPC-A.
+     */
+    internal fun expandUpcEToUpcA(upcE: String): String? {
+        if (upcE.length != 8 || !upcE.all { it.isDigit() }) return null
+        val ns = upcE[0]
+        if (ns != '0' && ns != '1') return null
+        val d1 = upcE[1]
+        val d2 = upcE[2]
+        val d3 = upcE[3]
+        val d4 = upcE[4]
+        val d5 = upcE[5]
+        val d6 = upcE[6]
+        val check = upcE[7]
+        val body = when (d6) {
+            '0', '1', '2' -> "$d1$d2${d6}0000$d3$d4$d5"
+            '3' -> "$d1$d2${d3}00000$d4$d5"
+            '4' -> "$d1$d2$d3${d4}00000$d5"
+            else -> "$d1$d2$d3$d4${d5}0000$d6"
+        }
+        return "$ns$body$check"
     }
 
     private fun splitEscaped(input: String, delimiter: Char): List<String> {

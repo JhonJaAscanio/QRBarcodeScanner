@@ -54,9 +54,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +99,9 @@ fun ScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var permissionRequestedOnce by remember { mutableStateOf(false) }
+    var permissionRequestedOnce by rememberSaveable { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var cameraRetryNonce by remember { mutableIntStateOf(0) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -157,19 +161,39 @@ fun ScannerScreen(
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             if (hasCameraPermission) {
-                CameraPreviewSurface(
-                    isPaused = uiState.isPaused,
-                    isTorchEnabled = uiState.isTorchEnabled,
-                    useFrontCamera = uiState.useFrontCamera,
-                    onCapabilitiesUpdated = viewModel::updateCameraCapabilities,
-                    onBarcodeDetected = viewModel::onLiveBarcodeDetected,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (cameraError != null) {
+                    CameraErrorFallback(
+                        message = cameraError.orEmpty(),
+                        onRetry = {
+                            cameraError = null
+                            cameraRetryNonce++
+                        },
+                        onPickFromGallery = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    )
+                } else {
+                    CameraPreviewSurface(
+                        isPaused = uiState.isPaused,
+                        isTorchEnabled = uiState.isTorchEnabled,
+                        useFrontCamera = uiState.useFrontCamera,
+                        retryNonce = cameraRetryNonce,
+                        onCapabilitiesUpdated = viewModel::updateCameraCapabilities,
+                        onCameraError = { cameraError = it },
+                        onBarcodeDetected = viewModel::onLiveBarcodeDetected,
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-                ScannerViewfinderOverlay(
-                    isPaused = uiState.isPaused,
-                    modifier = Modifier.fillMaxSize()
-                )
+                    ScannerViewfinderOverlay(
+                        isPaused = uiState.isPaused,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 // Top floating control strip
                 Row(
@@ -357,7 +381,9 @@ private fun CameraPreviewSurface(
     isPaused: Boolean,
     isTorchEnabled: Boolean,
     useFrontCamera: Boolean,
+    retryNonce: Int,
     onCapabilitiesUpdated: (hasFlashUnit: Boolean, hasFrontCamera: Boolean) -> Unit,
+    onCameraError: (String) -> Unit,
     onBarcodeDetected: (com.independentapps.qrscanner.core.barcode.DetectedBarcode) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -367,6 +393,7 @@ private fun CameraPreviewSurface(
     val currentPaused by rememberUpdatedState(isPaused)
     val currentOnDetected by rememberUpdatedState(onBarcodeDetected)
     val currentOnCapabilities by rememberUpdatedState(onCapabilitiesUpdated)
+    val currentOnCameraError by rememberUpdatedState(onCameraError)
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -400,13 +427,16 @@ private fun CameraPreviewSurface(
         }
     }
 
-    DisposableEffect(lifecycleOwner, useFrontCamera) {
+    DisposableEffect(lifecycleOwner, useFrontCamera, retryNonce) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
 
         cameraProviderFuture.addListener(
             {
-                val cameraProvider = runCatching { cameraProviderFuture.get() }.getOrNull() ?: return@addListener
+                val cameraProvider = runCatching { cameraProviderFuture.get() }.getOrElse {
+                    currentOnCameraError("No se pudo inicializar el servicio de cámara en este dispositivo.")
+                    return@addListener
+                }
                 val hasBack = runCatching { cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)
                 val hasFront = runCatching { cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
 
@@ -414,7 +444,10 @@ private fun CameraPreviewSurface(
                     useFrontCamera && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
                     hasBack -> CameraSelector.DEFAULT_BACK_CAMERA
                     hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
-                    else -> return@addListener
+                    else -> {
+                        currentOnCameraError("No se detectó ninguna cámara disponible en este dispositivo.")
+                        return@addListener
+                    }
                 }
 
                 val preview = Preview.Builder().build().also {
@@ -438,6 +471,8 @@ private fun CameraPreviewSurface(
                     )
                     boundCamera = camera
                     currentOnCapabilities(camera.cameraInfo.hasFlashUnit(), hasFront && hasBack)
+                }.onFailure {
+                    currentOnCameraError("La cámara está siendo usada por otra app o no respondió. Inténtalo de nuevo.")
                 }
             },
             mainExecutor
@@ -466,6 +501,63 @@ private fun CameraPreviewSurface(
             }
         }
     )
+}
+
+@Composable
+private fun CameraErrorFallback(
+    message: String,
+    onRetry: () -> Unit,
+    onPickFromGallery: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            modifier = Modifier.size(72.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.QrCodeScanner,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(18.dp))
+        Text(
+            text = "Cámara no disponible",
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(22.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Reintentar cámara")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        FilledTonalButton(
+            onClick = onPickFromGallery,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Escanear desde galería")
+        }
+    }
 }
 
 @Composable

@@ -36,5 +36,5 @@
     <string name="scanner_permission_settings">Abrir ajustes</string>
     <string name="scanner_gallery_no_code">No se detectó ningún código QR ni de barras en la imagen seleccionada.</string>
     <string name="scanner_gallery_error">No se pudo analizar la imagen seleccionada.</string>
-    <string name="scanner_offline_badge">100% local</string>
+    <string name="scanner_offline_badge" formatted="false">100% local</string>
 </resources>

@@ -2,5 +2,5 @@
 <paths>
     <cache-path
         name="shared_qr_images"
-        path="shared_qr/" />
+        path="shared_qr" />
 </paths>

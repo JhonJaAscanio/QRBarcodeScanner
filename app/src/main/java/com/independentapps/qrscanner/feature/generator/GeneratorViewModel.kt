@@ -28,6 +28,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -310,6 +311,7 @@ class GeneratorViewModel @Inject constructor(
             is QrPayloadBuildResult.Success -> {
                 val payload = buildResult.payload
                 previewJob = viewModelScope.launch {
+                    delay(100L)
                     val generated = withContext(Dispatchers.Default) {
                         val matrix = QrCodeGenerator.generateMatrix(
                             content = payload,

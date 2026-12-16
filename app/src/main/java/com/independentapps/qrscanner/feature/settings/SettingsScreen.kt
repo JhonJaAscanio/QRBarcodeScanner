@@ -260,10 +260,10 @@ fun SettingsScreen(
             title = { Text("Privacidad local") },
             text = {
                 Text(
-                    text = "QR & Barcode Scanner funciona completamente sin conexión a Internet.\n\n" +
-                        "• El análisis de cámara e imágenes ocurre 100% en tu dispositivo.\n" +
-                        "• No recopilamos ni enviamos tu historial, enlaces ni contraseñas Wi-Fi a servidores externos.\n" +
-                        "• No requiere inicio de sesión ni permisos de almacenamiento completo.\n" +
+                    text = "QR & Barcode Scanner procesa los códigos localmente en tu dispositivo sin necesidad de iniciar sesión.\n\n" +
+                        "• El análisis de cámara e imágenes y la generación de QR se ejecutan localmente en el dispositivo.\n" +
+                        "• Nuestra aplicación nunca envía el contenido de tus códigos, historial, imágenes ni contraseñas Wi-Fi a servidores externos.\n" +
+                        "• La biblioteca Google ML Kit Barcode Scanning (modelo integrado en el dispositivo) puede enviar métricas técnicas anónimas de rendimiento y errores a Google Play Services; nunca transmite el contenido de los códigos.\n" +
                         "• Puedes desactivar el historial o borrar todos tus datos en cualquier momento desde Ajustes.",
                     style = MaterialTheme.typography.bodyMedium
                 )

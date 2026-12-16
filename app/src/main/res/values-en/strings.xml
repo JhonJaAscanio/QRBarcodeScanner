@@ -36,5 +36,5 @@
     <string name="scanner_permission_settings">Open settings</string>
     <string name="scanner_gallery_no_code">No QR code or barcode was detected in the selected image.</string>
     <string name="scanner_gallery_error">Could not analyze the selected image.</string>
-    <string name="scanner_offline_badge">100% offline</string>
+    <string name="scanner_offline_badge" formatted="false">100% offline</string>
 </resources>

@@ -14,10 +14,14 @@ object UrlSafetyAnalyzer {
     )
 
     private val ipv4Regex = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+    private val numericIpRegex = Regex("""^(0x[0-9a-f]+|\d{7,10})$""", RegexOption.IGNORE_CASE)
+    private val invisibleOrControlRegex = Regex("""[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\uFEFF]""")
 
     fun analyze(rawUrl: String): UrlSafetyReport {
         val trimmed = rawUrl.trim()
-        val lower = trimmed.lowercase()
+        val hasControlOrBidiChars = invisibleOrControlRegex.containsMatchIn(trimmed)
+        val sanitizedForScheme = trimmed.replace(invisibleOrControlRegex, "")
+        val lower = sanitizedForScheme.lowercase()
         val warnings = mutableListOf<String>()
         var level = UrlSafetyLevel.SAFE
 
@@ -32,10 +36,15 @@ object UrlSafetyAnalyzer {
             }
         }
 
+        if (hasControlOrBidiChars) {
+            warnings += "El enlace contiene caracteres ocultos o de control que pueden usarse para suplantar dominios."
+            level = maxLevel(level, UrlSafetyLevel.SUSPICIOUS)
+        }
+
         val normalized = if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
-            "https://$trimmed"
+            "https://$sanitizedForScheme"
         } else {
-            trimmed
+            sanitizedForScheme
         }
 
         val uri = runCatching { URI(normalized) }.getOrNull()
@@ -57,7 +66,11 @@ object UrlSafetyAnalyzer {
             warnings += "No se pudo verificar el dominio de destino."
             level = maxLevel(level, UrlSafetyLevel.SUSPICIOUS)
         } else {
-            if (ipv4Regex.matches(host) || (host.startsWith("[") && host.endsWith("]"))) {
+            if (
+                ipv4Regex.matches(host) ||
+                numericIpRegex.matches(host) ||
+                (host.startsWith("[") && host.endsWith("]"))
+            ) {
                 warnings += "El enlace apunta directamente a una dirección IP en lugar de un dominio verificado."
                 level = maxLevel(level, UrlSafetyLevel.SUSPICIOUS)
             }

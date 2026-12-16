@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.provider.ContactsContract
 import android.provider.Settings
+import androidx.core.net.toUri
 import com.independentapps.qrscanner.domain.model.ParsedContent
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -49,14 +50,14 @@ object IntentActions {
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
             return false
         }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, trimmed.toUri()).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }
         return startSafely(context, intent)
     }
 
     fun dialPhone(context: Context, number: String): Boolean {
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(number.trim())}"))
+        val intent = Intent(Intent.ACTION_DIAL, "tel:${Uri.encode(number.trim())}".toUri())
         return startSafely(context, intent)
     }
 
@@ -69,12 +70,12 @@ object IntentActions {
         if (params.isNotEmpty()) {
             uriBuilder.append("?").append(params.joinToString("&"))
         }
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(uriBuilder.toString()))
+        val intent = Intent(Intent.ACTION_SENDTO, uriBuilder.toString().toUri())
         return startSafely(context, intent)
     }
 
     fun sendSms(context: Context, sms: ParsedContent.Sms): Boolean {
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(sms.number.trim())}")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(sms.number.trim())}".toUri()).apply {
             if (!sms.message.isNullOrBlank()) {
                 putExtra("sms_body", sms.message)
             }
@@ -110,7 +111,7 @@ object IntentActions {
         } else {
             "geo:${geo.latitude},${geo.longitude}?q=${geo.latitude},${geo.longitude}"
         }
-        return startSafely(context, Intent(Intent.ACTION_VIEW, Uri.parse(geoUri)))
+        return startSafely(context, Intent(Intent.ACTION_VIEW, geoUri.toUri()))
     }
 
     fun searchProductOnline(context: Context, code: String): Boolean {

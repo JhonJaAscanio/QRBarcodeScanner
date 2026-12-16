@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -112,7 +113,12 @@ fun ScanRecordRow(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val parsed = BarcodeContentParser.parse(record.content, record.barcodeFormat)
+    val parsed = remember(record.content, record.barcodeFormat) {
+        BarcodeContentParser.parse(record.content, record.barcodeFormat)
+    }
+    val formattedDate = remember(record.timestampMillis) {
+        DateTimeFormatter.formatTimestamp(record.timestampMillis)
+    }
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -160,7 +166,7 @@ fun ScanRecordRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = DateTimeFormatter.formatTimestamp(record.timestampMillis),
+                    text = formattedDate,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -117,6 +117,10 @@ sealed interface ParsedContent {
         val text: String
     ) : ParsedContent {
         override val contentType: ContentType = ContentType.TEXT
-        override val summary: String = text.lineSequence().firstOrNull()?.take(80) ?: text
+        override val summary: String = text.lineSequence()
+            .firstOrNull { it.isNotBlank() }
+            ?.trim()
+            ?.take(80)
+            ?: text.take(80)
     }
 }

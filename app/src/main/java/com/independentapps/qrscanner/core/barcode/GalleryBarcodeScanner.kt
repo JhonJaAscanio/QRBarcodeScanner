@@ -27,7 +27,7 @@ sealed interface GalleryScanResult {
 class GalleryBarcodeScanner @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    suspend fun scanImageUri(uri: Uri): GalleryScanResult = withContext(Dispatchers.Default) {
+    suspend fun scanImageUri(uri: Uri): GalleryScanResult = withContext(Dispatchers.IO) {
         val scanner = BarcodeScanning.getClient(MlKitBarcodeMapper.createScannerOptions())
         try {
             val image = InputImage.fromFilePath(context, uri)
@@ -43,7 +43,9 @@ class GalleryBarcodeScanner @Inject constructor(
             } else {
                 GalleryScanResult.NoBarcodeFound
             }
-        } catch (_: Exception) {
+        } catch (_: OutOfMemoryError) {
+            GalleryScanResult.Error("La imagen seleccionada es demasiado grande para analizarla.")
+        } catch (_: Throwable) {
             GalleryScanResult.Error("No se pudo analizar la imagen seleccionada.")
         } finally {
             scanner.close()

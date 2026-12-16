@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import com.independentapps.qrscanner.domain.generator.QrMatrix
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ class QrImageExporter @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     fun toBitmap(matrix: QrMatrix): Bitmap {
-        val bitmap = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
         bitmap.setPixels(matrix.pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
         return bitmap
     }
