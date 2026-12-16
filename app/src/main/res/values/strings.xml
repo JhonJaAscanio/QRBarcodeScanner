@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QR &amp; Barcode Scanner</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_scan">Escanear</string>
+    <string name="nav_generate">Crear QR</string>
+    <string name="nav_history">Historial</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Common -->
+    <string name="action_copy">Copiar</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="action_back">Volver</string>
+    <string name="copied_to_clipboard">Copiado al portapapeles</string>
+    <string name="share_chooser_title">Compartir código</string>
+
+    <!-- Scanner -->
+    <string name="scanner_hint">Apunta a un código QR o código de barras</string>
+    <string name="scanner_paused">Escaneo en pausa</string>
+    <string name="scanner_flash_on">Apagar linterna</string>
+    <string name="scanner_flash_off">Encender linterna</string>
+    <string name="scanner_switch_camera">Cambiar cámara</string>
+    <string name="scanner_pause">Pausar</string>
+    <string name="scanner_resume">Reanudar</string>
+    <string name="scanner_gallery">Galería</string>
+    <string name="scanner_permission_title">Permiso de cámara necesario</string>
+    <string name="scanner_permission_rationale">Necesitamos acceso a la cámara para leer códigos QR y códigos de barras en tiempo real. Todo el procesamiento se realiza localmente en tu dispositivo.</string>
+    <string name="scanner_permission_grant">Conceder permiso</string>
+    <string name="scanner_permission_settings">Abrir ajustes</string>
+    <string name="scanner_gallery_no_code">No se detectó ningún código QR ni de barras en la imagen seleccionada.</string>
+    <string name="scanner_gallery_error">No se pudo analizar la imagen seleccionada.</string>
+    <string name="scanner_offline_badge">100% local</string>
+</resources>

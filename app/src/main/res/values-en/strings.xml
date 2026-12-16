@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QR &amp; Barcode Scanner</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_scan">Scan</string>
+    <string name="nav_generate">Create QR</string>
+    <string name="nav_history">History</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="share_chooser_title">Share code</string>
+
+    <!-- Scanner -->
+    <string name="scanner_hint">Point at a QR code or barcode</string>
+    <string name="scanner_paused">Scanning paused</string>
+    <string name="scanner_flash_on">Turn off flashlight</string>
+    <string name="scanner_flash_off">Turn on flashlight</string>
+    <string name="scanner_switch_camera">Switch camera</string>
+    <string name="scanner_pause">Pause</string>
+    <string name="scanner_resume">Resume</string>
+    <string name="scanner_gallery">Gallery</string>
+    <string name="scanner_permission_title">Camera permission required</string>
+    <string name="scanner_permission_rationale">Camera access is needed to scan QR codes and barcodes in real time. All processing runs locally on your device.</string>
+    <string name="scanner_permission_grant">Grant permission</string>
+    <string name="scanner_permission_settings">Open settings</string>
+    <string name="scanner_gallery_no_code">No QR code or barcode was detected in the selected image.</string>
+    <string name="scanner_gallery_error">Could not analyze the selected image.</string>
+    <string name="scanner_offline_badge">100% offline</string>
+</resources>
