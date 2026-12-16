@@ -4,7 +4,7 @@ Modern Android QR & Barcode Scanner built with Kotlin and Jetpack Compose. Offli
 
 Aplicación Android comercial construida con **Kotlin**, **Jetpack Compose**, **Material 3**, **MVVM**, **CameraX**, **ML Kit Barcode Scanning (on-device)**, **ZXing Core**, **Room**, **DataStore** y **Hilt**.
 
-Funciona **100% offline** para escaneo por cámara, escaneo desde galería y generación de códigos QR personalizados, sin inicio de sesión obligatorio ni permiso `INTERNET` en el MVP.
+Funciona **localmente en el dispositivo** para escaneo por cámara, escaneo desde galería y generación de códigos QR personalizados, sin inicio de sesión obligatorio ni transmisión de códigos por parte de la app. *(Ver detalles de telemetría técnica de ML Kit en [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)).*
 
 ---
 
@@ -59,17 +59,27 @@ Ver catálogo completo en [`gradle/libs.versions.toml`](gradle/libs.versions.tom
 # Compilar tests instrumentados
 .\gradlew.bat assembleDebugAndroidTest
 
+# Compilar APK Release y Android App Bundle (.aab)
+.\gradlew.bat assembleRelease bundleRelease
+
+# Ejecutar análisis estático Lint
+.\gradlew.bat lint
+
 # Ejecutar tests instrumentados en dispositivo/emulador conectado
 .\gradlew.bat connectedDebugAndroidTest
 ```
 
-El APK de depuración se genera en:
-`app/build/outputs/apk/debug/app-debug.apk`
+Artefactos generados:
+- APK Debug: `app/build/outputs/apk/debug/app-debug.apk`
+- APK Release: `app/build/outputs/apk/release/`
+- Android App Bundle (Google Play): `app/build/outputs/bundle/release/app-release.aab`
 
 ---
 
 ## Documentación Adicional
 
 - [Arquitectura técnica](docs/ARCHITECTURE.md)
+- [Informe final de QA y Release Readiness (RC 1.0.0)](docs/QA_FINAL_REPORT.md)
+- [Resultados detallados de pruebas](docs/TEST_RESULTS.md)
 - [Política de privacidad](docs/PRIVACY_POLICY.md)
 - [Preparación para Google Play y ASO](docs/GOOGLE_PLAY_RELEASE.md)
